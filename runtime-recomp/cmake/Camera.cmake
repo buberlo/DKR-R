@@ -106,6 +106,14 @@ if(MSVC)
 else()
     target_compile_options(DKRCameraPresentation PRIVATE -ffp-contract=off -fno-fast-math -Wall -Wextra)
 endif()
+target_compile_definitions(
+    DKRCameraPresentation
+    PRIVATE DKR_RUNTIME_BUILD_US_V80=$<BOOL:${DKR_RUNTIME_BUILD_US_V80}>
+)
 dkr_camera_scene_kernel(DKRCameraSceneV77 77)
-dkr_camera_scene_kernel(DKRCameraSceneV80 80)
-target_link_libraries(DKRCameraPresentation PRIVATE DKRCameraSceneV77 DKRCameraSceneV80)
+set(_dkr_camera_scene_kernels DKRCameraSceneV77)
+if(DKR_RUNTIME_BUILD_US_V80)
+    dkr_camera_scene_kernel(DKRCameraSceneV80 80)
+    list(APPEND _dkr_camera_scene_kernels DKRCameraSceneV80)
+endif()
+target_link_libraries(DKRCameraPresentation PRIVATE ${_dkr_camera_scene_kernels})

@@ -86,6 +86,7 @@
 #include "performance_trace.hpp"
 #include "mobile_graphics_preset.hpp"
 #if defined(__ANDROID__)
+#include <SDL_system.h>
 #include "../android/android_platform.hpp"
 #endif
 #if defined(__ANDROID__) || defined(DKR_IOS)
@@ -2873,27 +2874,35 @@ bool SelectCatalogRom(const RomCatalogEntry& entry, std::filesystem::path& selec
     return true;
 }
 
-#if defined(DKR_IOS)
-// Files and Open In put ROMs in Documents. The container path changes when the
-// app is reinstalled, so the remembered absolute paths can't be the only record.
-void AddDocumentsRomsToCatalog(std::vector<RomCatalogEntry>& catalog) {
+#if defined(DKR_IOS) || defined(__ANDROID__)
+namespace {
+void ScanLauncherRomDirectory(const std::filesystem::path& directory, std::vector<RomCatalogEntry>& catalog) {
     std::error_code error;
-    const std::filesystem::path documents = dkr::runtime::ios::documents_directory();
-    if (documents.empty()) {
+    if (directory.empty() || !std::filesystem::is_directory(directory, error) || error)
         return;
-    }
-    std::filesystem::directory_iterator it(documents, error);
-    for (; !error && it != std::filesystem::directory_iterator(); it.increment(error)) {
+    for (const auto& entry : std::filesystem::directory_iterator(directory, error)) {
         std::error_code entry_error;
-        if (!it->is_regular_file(entry_error) || entry_error || !dkr::library_ui::is_rom_file(it->path())) {
+        if (!entry.is_regular_file(entry_error) || entry_error || !dkr::library_ui::is_rom_file(entry.path()))
             continue;
-        }
         std::string validation_error;
         dkr::runtime::rom::Identity identity{};
-        if (dkr::runtime::ValidateRomForLauncher(it->path(), identity, validation_error)) {
-            RememberRomInCatalog(it->path(), identity, catalog);
-        }
+        if (dkr::runtime::ValidateRomForLauncher(entry.path(), identity, validation_error))
+            RememberRomInCatalog(entry.path(), identity, catalog);
     }
+}
+} // namespace
+
+void AddDocumentsRomsToCatalog(std::vector<RomCatalogEntry>& catalog) {
+#if defined(DKR_IOS)
+    ScanLauncherRomDirectory(dkr::runtime::ios::documents_directory(), catalog);
+#elif defined(__ANDROID__)
+    ScanLauncherRomDirectory(std::filesystem::path("/sdcard/N64"), catalog);
+    ScanLauncherRomDirectory(std::filesystem::path("/storage/emulated/0/N64"), catalog);
+    if (const char* external = SDL_AndroidGetExternalStoragePath())
+        ScanLauncherRomDirectory(std::filesystem::path(external) / "N64", catalog);
+    if (const char* internal = SDL_AndroidGetInternalStoragePath())
+        ScanLauncherRomDirectory(std::filesystem::path(internal), catalog);
+#endif
 }
 #endif
 
@@ -8193,6 +8202,13 @@ void dkr::runtime::ui::configure(const std::filesystem::path& config_directory) 
 #if defined(__ANDROID__) || defined(DKR_IOS)
     dkr::runtime::mobile::configure(config_directory);
 #endif
+#if defined(__ANDROID__)
+    if (!dkr::display::loaded) {
+        dkr::display::preference.aspect = dkr::display::Aspect::Original;
+        dkr::display::preference.height = 720;
+        dkr::display::publish();
+    }
+#endif
     // Resolve only beside this executable, never from a mod or the CWD.
     std::filesystem::path mod_worker;
 #if defined(__ANDROID__)
@@ -8560,7 +8576,7 @@ dkr::runtime::ui::StartupResult dkr::runtime::ui::run_startup_screen(SDL_Window*
     bool rom_ready = false;
     const auto rom_catalog_started_at = dkr::runtime::startup_performance::Clock::now();
     std::vector<RomCatalogEntry> rom_catalog = LoadRomCatalog();
-#if defined(DKR_IOS)
+#if defined(DKR_IOS) || defined(__ANDROID__)
     AddDocumentsRomsToCatalog(rom_catalog);
 #endif
     dkr::runtime::startup_performance::report("rom-catalog-load", rom_catalog_started_at);

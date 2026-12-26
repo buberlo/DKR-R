@@ -290,16 +290,8 @@ target_compile_definitions(rt64 PUBLIC DKR_ENHANCED_WATER=1)
 # DXC/file_to_c are the existing dependency's build tools, not new binaries.
 get_target_property(water_rt64_binary rt64 BINARY_DIR)
 set(water_shader_out "${CMAKE_BINARY_DIR}/generated/enhanced-water-shaders")
-if(CMAKE_HOST_WIN32)
-    set(water_dxc_arch x64)
-    set(water_dxc "${DKR_RT64_SOURCE}/src/contrib/dxc/bin/x64/dxc.exe")
-elseif(CMAKE_HOST_SYSTEM_PROCESSOR MATCHES "^(aarch64|arm64|ARM64)$")
-    set(water_dxc_arch arm64)
-    set(water_dxc "${DKR_RT64_SOURCE}/src/contrib/dxc/bin/arm64/dxc-linux")
-else()
-    set(water_dxc_arch x64)
-    set(water_dxc "${DKR_RT64_SOURCE}/src/contrib/dxc/bin/x64/dxc-linux")
-endif()
+include("${CMAKE_CURRENT_LIST_DIR}/HostDxc.cmake")
+dkr_host_dxc_triple(water_dxc water_dxc_lib water_dxc_env)
 
 function(dkr_water_shader name original type entry)
     file(MAKE_DIRECTORY "${water_shader_out}/shaders")
@@ -353,12 +345,21 @@ function(dkr_water_shader name original type entry)
             list(APPEND options -Wno-ignored-attributes)
             set(suffix DXIL)
         endif()
+        if(CMAKE_HOST_WIN32)
+            set(_water_dxc_cmd "${water_dxc}")
+        else()
+            set(
+                _water_dxc_cmd
+                "${CMAKE_COMMAND}"
+                -E
+                env
+                "${water_dxc_env}=${water_dxc_lib}:$ENV{${water_dxc_env}}"
+                "${water_dxc}"
+            )
+        endif()
         add_custom_command(
             OUTPUT "${output}.${format}.c" "${output}.${format}.h"
-            COMMAND
-                "${CMAKE_COMMAND}" -E env
-                "LD_LIBRARY_PATH=${DKR_RT64_SOURCE}/src/contrib/dxc/lib/${water_dxc_arch}:$ENV{LD_LIBRARY_PATH}"
-                "${water_dxc}" ${options} "${input}" -Fo "${output}.${format}"
+            COMMAND ${_water_dxc_cmd} ${options} "${input}" -Fo "${output}.${format}"
             COMMAND
                 file_to_c "${output}.${format}" "${name}Blob${suffix}" "${output}.${format}.c" "${output}.${format}.h"
             DEPENDS ${deps} file_to_c

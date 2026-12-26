@@ -293,7 +293,11 @@ void RenderPass::before_command(std::uint32_t physical) {
                 : (dkr::runtime::active_payload() ? dkr::runtime::active_payload()->revision : rom::Revision::UsV77);
     bool okay = revision == rom::Revision::UsV77
                     ? dkr_camera_v77_shadow_draw(decoder_.data(), decoder_.size(), &request, &draw_, &shadows_)
+#if DKR_RUNTIME_BUILD_US_V80
                     : dkr_camera_v80_shadow_draw(decoder_.data(), decoder_.size(), &request, &draw_, &shadows_);
+#else
+                    : false;
+#endif
     if (okay)
         try {
             capture_shadows(*range);

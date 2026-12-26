@@ -147,23 +147,36 @@ set(DKR_GENERATED_FILE_COUNT 0)
 option(DKR_NETPLAY_WEBRTC "Build the optional five-character Quick Join transport" ON)
 include(cmake/DependencyPreflight.cmake)
 
+cmake_dependent_option(
+    DKR_RUNTIME_BUILD_US_V80
+    "Compile and link the US Rev A CPU payload"
+    ON
+    "DKR_RUNTIME_BUILD_GENERATED"
+    OFF
+)
+if(DKR_RUNTIME_BUILD_GENERATED AND DKR_GENERATED_SOURCE_V80 STREQUAL "")
+    set(DKR_RUNTIME_BUILD_US_V80 OFF CACHE BOOL "Compile and link the US Rev A CPU payload" FORCE)
+endif()
+
 if(DKR_RUNTIME_BUILD_GENERATED)
-    if(DKR_GENERATED_SOURCE_V80 STREQUAL "")
+    if(DKR_RUNTIME_BUILD_US_V80 AND DKR_GENERATED_SOURCE_V80 STREQUAL "")
         message(
             FATAL_ERROR
             "DKR_GENERATED_SOURCE_V80 must name the generated US Rev A/v1.1 "
-            "CPU source directory. Both revision payloads are linked into the "
-            "same DKR-R executable."
+            "CPU source directory, or configure with DKR_RUNTIME_BUILD_US_V80=OFF "
+            "for a US v1.0-only build."
         )
     endif()
-    get_filename_component(DKR_GENERATED_SOURCE_V77_ABSOLUTE "${DKR_GENERATED_SOURCE_V77}" ABSOLUTE)
-    get_filename_component(DKR_GENERATED_SOURCE_V80_ABSOLUTE "${DKR_GENERATED_SOURCE_V80}" ABSOLUTE)
-    if(DKR_GENERATED_SOURCE_V77_ABSOLUTE STREQUAL DKR_GENERATED_SOURCE_V80_ABSOLUTE)
-        message(
-            FATAL_ERROR
-            "The v1.0 and Rev A CPU payloads must come from different generated "
-            "source directories; protected generated output is never rewritten."
-        )
+    if(DKR_RUNTIME_BUILD_US_V80)
+        get_filename_component(DKR_GENERATED_SOURCE_V77_ABSOLUTE "${DKR_GENERATED_SOURCE_V77}" ABSOLUTE)
+        get_filename_component(DKR_GENERATED_SOURCE_V80_ABSOLUTE "${DKR_GENERATED_SOURCE_V80}" ABSOLUTE)
+        if(DKR_GENERATED_SOURCE_V77_ABSOLUTE STREQUAL DKR_GENERATED_SOURCE_V80_ABSOLUTE)
+            message(
+                FATAL_ERROR
+                "The v1.0 and Rev A CPU payloads must come from different generated "
+                "source directories; protected generated output is never rewritten."
+            )
+        endif()
     endif()
 endif()
 
@@ -1240,9 +1253,11 @@ endif()
 
 set(DKR_REGIONAL_PAYLOAD_DIR "" CACHE PATH "Prepared Japanese offline CPU payloads")
 if(DKR_RUNTIME_BUILD_GENERATED)
-    set(DKR_V80_SYMBOL_MAP "${CMAKE_BINARY_DIR}/generated/dkr_v80_symbol_map.hpp")
-    include("${CMAKE_CURRENT_LIST_DIR}/cmake/RevisionSymbolMap.cmake")
-    dkr_generate_revision_symbol_map("${DKR_GENERATED_SOURCE_V80}" "dkr_v80_" "${DKR_V80_SYMBOL_MAP}")
+    if(DKR_RUNTIME_BUILD_US_V80)
+        set(DKR_V80_SYMBOL_MAP "${CMAKE_BINARY_DIR}/generated/dkr_v80_symbol_map.hpp")
+        include("${CMAKE_CURRENT_LIST_DIR}/cmake/RevisionSymbolMap.cmake")
+        dkr_generate_revision_symbol_map("${DKR_GENERATED_SOURCE_V80}" "dkr_v80_" "${DKR_V80_SYMBOL_MAP}")
+    endif()
 
     # Each ROM revision contributes only its generated CPU payload. The
     # frontend, renderer, audio, input, netplay and settings runtime are linked
@@ -1360,11 +1375,13 @@ if(DKR_RUNTIME_BUILD_GENERATED)
         DKRRecompiledFuncsV77 77 "${DKR_GENERATED_SOURCE_V77}"
         "${CMAKE_CURRENT_LIST_DIR}/src/game/game_payload_v77.cpp"
     )
-    dkr_add_recompiled_payload(
-        DKRRecompiledFuncsV80 80 "${DKR_GENERATED_SOURCE_V80}"
-        "${CMAKE_CURRENT_LIST_DIR}/src/game/game_payload_v80.cpp"
-        "${DKR_V80_SYMBOL_MAP}"
-    )
+    if(DKR_RUNTIME_BUILD_US_V80)
+        dkr_add_recompiled_payload(
+            DKRRecompiledFuncsV80 80 "${DKR_GENERATED_SOURCE_V80}"
+            "${CMAKE_CURRENT_LIST_DIR}/src/game/game_payload_v80.cpp"
+            "${DKR_V80_SYMBOL_MAP}"
+        )
+    endif()
     if(DKR_REGIONAL_PAYLOAD_DIR)
         set(payload_dir "${DKR_REGIONAL_PAYLOAD_DIR}/jpn.v79/RecompiledFuncs")
         set(symbol_map "${CMAKE_BINARY_DIR}/generated/dkr_jpn_v79_symbol_map.hpp")
@@ -1653,7 +1670,11 @@ if(DKR_RUNTIME_BUILD_GENERATED OR DKR_RUNTIME_BUILD_RT64)
     # unresolved on Linux. MSVC is order-independent, and this ordering keeps
     # both platforms on the same single-runtime link graph.
     if(DKR_RUNTIME_BUILD_GENERATED)
-        target_link_libraries(DKRPortGameCore PRIVATE DKRRecompiledFuncsV77 DKRRecompiledFuncsV80)
+        target_link_libraries(DKRPortGameCore PRIVATE DKRRecompiledFuncsV77)
+        if(DKR_RUNTIME_BUILD_US_V80)
+            target_link_libraries(DKRPortGameCore PRIVATE DKRRecompiledFuncsV80)
+        endif()
+        target_compile_definitions(DKRPortGameCore PRIVATE DKR_RUNTIME_BUILD_US_V80=$<BOOL:${DKR_RUNTIME_BUILD_US_V80}>)
         if(DKR_REGIONAL_PAYLOAD_DIR)
             target_link_libraries(DKRPortGameCore PRIVATE DKRRecompiled_jpn_v79)
             target_compile_definitions(DKRPortGameCore PRIVATE DKR_HAS_REGIONAL_PAYLOADS=1)
@@ -3436,7 +3457,7 @@ if(BUILD_TESTING)
     find_package(Threads REQUIRED)
     target_link_libraries(DKRMagicCodeRuntimeTests PRIVATE Threads::Threads)
     add_test(NAME DKRMagicCodeRuntime COMMAND DKRMagicCodeRuntimeTests)
-    if(DKR_RUNTIME_BUILD_GENERATED)
+    if(DKR_RUNTIME_BUILD_GENERATED AND DKR_RUNTIME_BUILD_US_V80)
         add_test(
             NAME DKRMagicCodePipeline
             COMMAND

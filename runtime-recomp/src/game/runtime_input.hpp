@@ -125,6 +125,7 @@ void restore_secondary_controller_binding(std::size_t player, Action action, int
 std::size_t repair_reload_unbound_defaults(std::size_t player, bool keep_triggers);
 void reset_defaults();
 void reset_defaults(std::size_t player);
+void apply_retrogame_handheld_defaults(std::size_t player);
 void copy_bindings(std::size_t source_player, std::size_t target_player);
 int keyboard_player();
 void set_keyboard_player(int player);

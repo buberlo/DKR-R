@@ -25,16 +25,16 @@ JOBS="${CMAKE_BUILD_PARALLEL_LEVEL:-}"
 
 usage() {
   cat <<EOF
-Usage: $(basename "$0") --rom-v77 <US 1.0 ROM> --rom-v80 <US Rev A ROM> [options]
+Usage: $(basename "$0") --rom-v77 <US 1.0 ROM> [--rom-v80 <US Rev A ROM>] [options]
   --rom-v77 PATH   Diddy Kong Racing US v1.0 (.z64/.v64/.n64), or \$DKR_ROM_V77
-  --rom-v80 PATH   Diddy Kong Racing US Rev A/v1.1, or \$DKR_ROM_V80
+  --rom-v80 PATH   Optional US Rev A/v1.1 ROM, or \$DKR_ROM_V80
   --output DIR     Generated payload root (default: build/generated)
   --skip-deps      Don't install Homebrew packages
   --force          Rebuild the decomp ELFs and payloads even if their inputs are unchanged
   --jobs N         Parallel jobs (default: host CPU count)
-Writes <output>/v77/RecompiledFuncs and <output>/v80/RecompiledFuncs, then
-the build inputs scripts/prepare_payloads.py derives from them to
-build/prepared.
+Writes <output>/v77/RecompiledFuncs and, when --rom-v80 is supplied,
+<output>/v80/RecompiledFuncs, then the build inputs scripts/prepare_payloads.py
+derives from them to build/prepared.
 EOF
 }
 
@@ -107,10 +107,10 @@ step() {
   usage >&2
   fail "--rom-v77 must name your US v1.0 ROM."
 }
-[[ -n "$ROM_V80" && -f "$ROM_V80" ]] || {
+if [[ -n "$ROM_V80" && ! -f "$ROM_V80" ]]; then
   usage >&2
-  fail "--rom-v80 must name your US Rev A/v1.1 ROM."
-}
+  fail "--rom-v80 must name an existing US Rev A/v1.1 ROM."
+fi
 
 step "Host tools"
 source "$SCRIPT_DIR/macos-host-tools.sh"
@@ -287,16 +287,20 @@ prepare_revision() {
 
 # The retail SHA-1s (compose_payloads.py checks the ROMs against the same).
 prepare_revision 77 "$ROM_V77" 0cb115d8716dbbc2922fda38e533b9fe63bb9670
-prepare_revision 80 "$ROM_V80" 6d96743d46f8c0cd0edb0ec5600b003c89b93755
+if [[ -n "$ROM_V80" ]]; then
+  prepare_revision 80 "$ROM_V80" 6d96743d46f8c0cd0edb0ec5600b003c89b93755
+fi
 
-# The build inputs derived from both payloads (save layout and portrait
-# stages, owned engine, Camera++ and model kernels); CMake reads them by default.
 step "Prepared build inputs"
 prepared_inputs=()
-for revision in 77 80; do
+for revision in 77; do
   prepared_inputs+=(--input "$revision" "$OUTPUT/v$revision/RecompiledFuncs" "$OUTPUT/v$revision/dkr.us.v$revision.toml"
     "$PROJECT_ROOT/build/decomp/v$revision/build/dkr.us.v$revision.elf")
 done
+if [[ -n "$ROM_V80" ]]; then
+  prepared_inputs+=(--input 80 "$OUTPUT/v80/RecompiledFuncs" "$OUTPUT/v80/dkr.us.v80.toml"
+    "$PROJECT_ROOT/build/decomp/v80/build/dkr.us.v80.elf")
+fi
 python3 -B "$SCRIPT_DIR/prepare_payloads.py" "${prepared_inputs[@]}" || fail "Preparing the build inputs failed."
 
 echo

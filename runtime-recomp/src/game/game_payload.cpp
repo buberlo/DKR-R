@@ -15,7 +15,11 @@ const GamePayload* payload_for(rom::Revision revision) {
     case rom::Revision::UsV77:
         return &payload_v77();
     case rom::Revision::UsV80:
+#if DKR_RUNTIME_BUILD_US_V80
         return &payload_v80();
+#else
+        return nullptr;
+#endif
 #if defined(DKR_HAS_REGIONAL_PAYLOADS)
     case rom::Revision::JpnV79:
         return &payload_jpn_v79();

@@ -46,8 +46,10 @@ std::string last_error;
 void validate_online(const mods::code::FrozenSet& code, rom::Revision revision) {
 #if defined(DKR_EXPERIMENTAL_RACE_TEST)
     std::size_t count = 0;
-    const auto* entries = revision == rom::Revision::UsV77   ? dkr_experimental_v77_code_dispatch_table(&count)
+    const auto* entries = revision == rom::Revision::UsV77 ? dkr_experimental_v77_code_dispatch_table(&count)
+#if DKR_OWNED_HAS_V80
                           : revision == rom::Revision::UsV80 ? dkr_experimental_v80_code_dispatch_table(&count)
+#endif
                                                              : nullptr;
     if (!entries)
         throw mods::Error("This platform has no owned Custom Magic Codes dispatcher for the selected ROM.");
@@ -106,8 +108,10 @@ void begin(std::shared_ptr<const mods::code::FrozenSet> code, rom::Revision revi
     if (!code || code->ordered.empty())
         return;
     std::size_t count = 0;
-    const auto* entries = revision == rom::Revision::UsV77   ? dkr_v77_code_dispatch_table(&count)
+    const auto* entries = revision == rom::Revision::UsV77 ? dkr_v77_code_dispatch_table(&count)
+#if DKR_RUNTIME_BUILD_US_V80
                           : revision == rom::Revision::UsV80 ? dkr_v80_code_dispatch_table(&count)
+#endif
                                                              : nullptr;
     if (!entries)
         throw mods::Error("The selected ROM has no Custom Magic Code CPU dispatcher.");

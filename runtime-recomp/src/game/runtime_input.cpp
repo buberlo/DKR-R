@@ -666,6 +666,21 @@ void dkr::runtime::input::reset_defaults(std::size_t player) {
     g_bindings[PlayerIndex(player)] = kDefaults;
 }
 
+void dkr::runtime::input::apply_retrogame_handheld_defaults(std::size_t player) {
+#if DKR_RUNTIME_HAS_RT64
+    std::scoped_lock lock(g_binding_mutex);
+    PlayerBindings& bindings = g_bindings[PlayerIndex(player)];
+    bindings[Index(Action::Z)].controller = SDL_CONTROLLER_BUTTON_LEFTSHOULDER;
+    bindings[Index(Action::R)].controller = SDL_CONTROLLER_BUTTON_RIGHTSHOULDER;
+    bindings[Index(Action::CUp)].controller = SDL_CONTROLLER_BUTTON_Y;
+    bindings[Index(Action::CDown)].controller = SDL_CONTROLLER_BUTTON_X;
+    bindings[Index(Action::CLeft)].controller = kAxisSourceBase + SDL_CONTROLLER_AXIS_TRIGGERLEFT * 2 + 1;
+    bindings[Index(Action::CRight)].controller = kAxisSourceBase + SDL_CONTROLLER_AXIS_TRIGGERRIGHT * 2 + 1;
+#else
+    (void)player;
+#endif
+}
+
 void dkr::runtime::input::copy_bindings(std::size_t source_player, std::size_t target_player) {
     std::scoped_lock lock(g_binding_mutex);
     g_bindings[PlayerIndex(target_player)] = g_bindings[PlayerIndex(source_player)];

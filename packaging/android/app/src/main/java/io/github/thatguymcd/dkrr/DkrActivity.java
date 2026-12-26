@@ -1,7 +1,11 @@
 package io.github.thatguymcd.dkrr;
 
 import org.libsdl.app.SDLActivity;
+import org.libsdl.app.SDLControllerManager;
 import android.app.AlertDialog;
+import android.view.InputDevice;
+import android.view.KeyEvent;
+import android.view.MotionEvent;
 import android.content.Intent;
 import android.database.Cursor;
 import android.net.Uri;
@@ -199,6 +203,26 @@ public final class DkrActivity extends SDLActivity {
             more.setText(show ? "Hide details" : "Details");
         });
         return content;
+    }
+
+    @Override
+    public boolean dispatchGenericMotionEvent(MotionEvent event) {
+        int src = event.getSource();
+        if ((src & InputDevice.SOURCE_CLASS_JOYSTICK) != 0 || (src & InputDevice.SOURCE_GAMEPAD) == InputDevice.SOURCE_GAMEPAD) {
+            if (SDLControllerManager.handleJoystickMotionEvent(event))
+                return true;
+        }
+        return super.dispatchGenericMotionEvent(event);
+    }
+
+    @Override
+    public boolean dispatchKeyEvent(KeyEvent event) {
+        int src = event.getSource();
+        if ((src & InputDevice.SOURCE_CLASS_JOYSTICK) != 0 || (src & InputDevice.SOURCE_GAMEPAD) == InputDevice.SOURCE_GAMEPAD) {
+            if (SDLControllerManager.handleJoystickButtonEvent(event))
+                return true;
+        }
+        return super.dispatchKeyEvent(event);
     }
 
     @Override protected String[] getLibraries() { return new String[]{"c++_shared", "SDL2", "DKR-R"}; }

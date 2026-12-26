@@ -1,5 +1,9 @@
 #pragma once
 
+#ifndef DKR_RUNTIME_BUILD_US_V80
+#define DKR_RUNTIME_BUILD_US_V80 1
+#endif
+
 #include "rom_revision.hpp"
 
 #include "recomp.h"
@@ -73,7 +77,9 @@ struct GamePayload {
 };
 
 const GamePayload& payload_v77();
+#if DKR_RUNTIME_BUILD_US_V80
 const GamePayload& payload_v80();
+#endif
 const GamePayload& payload_jpn_v79();
 const GamePayload& payload_pal_v80();
 const GamePayload* payload_for(rom::Revision revision);
