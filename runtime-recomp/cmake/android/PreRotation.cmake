@@ -36,17 +36,8 @@ set_source_files_properties(
     TARGET_DIRECTORY rt64
     PROPERTIES INCLUDE_DIRECTORIES "${DKR_RT64_SOURCE}/src/render;${CMAKE_CURRENT_LIST_DIR}/../../src/game"
 )
-if(CMAKE_HOST_WIN32)
-    set(DKR_ANDROID_VIDEO_DXC "${DKR_RT64_SOURCE}/src/contrib/dxc/bin/x64/dxc.exe")
-else()
-    set(DKR_ANDROID_VIDEO_DXC
-        "${CMAKE_COMMAND}"
-        -E
-        env
-        "LD_LIBRARY_PATH=${DKR_RT64_SOURCE}/src/contrib/dxc/lib/x64"
-        "${DKR_RT64_SOURCE}/src/contrib/dxc/bin/x64/dxc-linux"
-    )
-endif()
+include("${CMAKE_CURRENT_LIST_DIR}/../HostDxc.cmake")
+dkr_host_dxc_command(DKR_ANDROID_VIDEO_DXC)
 file(MAKE_DIRECTORY "${CMAKE_BINARY_DIR}/android-video")
 set(DKR_ANDROID_VIDEO_OUTPUTS)
 foreach(variant Regular Pixel)

@@ -141,7 +141,16 @@ cmake -S "$ROOT/runtime-recomp" -B "$BUILD_DIR" -G Ninja \
 cmake --build "$BUILD_DIR" --target DKRPortGame --parallel "$JOBS"
 
 GRADLE="$ROOT/packaging/android/gradlew"
-chmod +x "$GRADLE"
+if [[ ! -x "$GRADLE" ]]; then
+  if GRADLE_SYS="$(command -v gradle 2>/dev/null)"; then
+    GRADLE="$GRADLE_SYS"
+  else
+    echo "Neither packaging/android/gradlew nor gradle on PATH." >&2
+    exit 1
+  fi
+else
+  chmod +x "$GRADLE"
+fi
 package_args=(
   --build-dir "$BUILD_DIR"
   --sdl-source "$SDL_SOURCE"
