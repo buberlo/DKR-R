@@ -718,6 +718,29 @@ bool PrepareCanonicalRomPath(std::filesystem::path& rom_path, dkr::runtime::rom:
     return true;
 }
 
+#if defined(__ANDROID__)
+#include <sched.h>
+#include <unistd.h>
+
+void PinAndroidPerformanceCores() {
+    if (const char* setting = std::getenv("DKR_ANDROID_BIG_CORE_AFFINITY"); setting && std::string_view(setting) == "0")
+        return;
+    cpu_set_t mask;
+    CPU_ZERO(&mask);
+    const long cpus = sysconf(_SC_NPROCESSORS_CONF);
+    if (cpus >= 8) {
+        CPU_SET(6, &mask);
+        CPU_SET(7, &mask);
+    } else if (cpus >= 2) {
+        CPU_SET(cpus - 1, &mask);
+        CPU_SET(cpus - 2, &mask);
+    } else {
+        return;
+    }
+    sched_setaffinity(0, sizeof(mask), &mask);
+}
+#endif
+
 } // namespace
 
 bool RelaunchApplication(int argc, char** argv) {
@@ -757,6 +780,9 @@ bool RelaunchApplication(int argc, char** argv) {
 }
 
 int DkrMain(int argc, char** argv) {
+#if defined(__ANDROID__)
+    PinAndroidPerformanceCores();
+#endif
 #if DKR_RUNTIME_HAS_RT64
     if (argc == 4 && std::string_view(argv[1]) == dkr::runtime::graphics_launch::probe_argument) {
 #if defined(_WIN32)

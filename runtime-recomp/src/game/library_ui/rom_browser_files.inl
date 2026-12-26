@@ -5,6 +5,10 @@ RomBrowserState g_rom_browser;
 std::filesystem::path RomBrowserHome() {
 #if defined(DKR_IOS)
     return dkr::runtime::ios::documents_directory();
+#elif defined(__ANDROID__)
+    if (const char* external = SDL_AndroidGetExternalStoragePath())
+        return std::filesystem::path(external);
+    return std::filesystem::path("/storage/emulated/0");
 #elif defined(_WIN32)
     const wchar_t* home = _wgetenv(L"USERPROFILE");
 #else

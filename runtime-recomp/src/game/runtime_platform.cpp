@@ -615,6 +615,15 @@ void RefreshControllers(bool force = true) {
 #endif
             record.gyro = SDL_GameControllerHasSensor(record.controller, SDL_SENSOR_GYRO) == SDL_TRUE;
             record.mapping_source = MappingSourceForGuid(guid);
+#if defined(__ANDROID__)
+            {
+                std::string lowered = record.name;
+                for (char& value : lowered)
+                    value = static_cast<char>(std::tolower(static_cast<unsigned char>(value)));
+                if (lowered.find("retrogame") != std::string::npos)
+                    dkr::runtime::input::apply_retrogame_handheld_defaults(0);
+            }
+#endif
         } else {
             record.joystick = SDL_JoystickOpen(index);
             if (record.joystick == nullptr) {
