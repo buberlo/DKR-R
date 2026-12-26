@@ -98,10 +98,21 @@ if [[ "$need_prepare" -eq 1 ]]; then
     exit 1
   fi
   "$SCRIPT_DIR/Prepare-DKR-Runtime-macOS.sh" "${prepare_args[@]}"
+else
+  bootstrap_only=()
+  [[ -f "$ROOT/extern/n64-modern-runtime/CMakeLists.txt" ]] || bootstrap_only+=(n64-modern-runtime)
+  [[ -f "$ROOT/extern/rt64/CMakeLists.txt" ]] || bootstrap_only+=(rt64)
+  [[ -f "$ROOT/extern/sdl2/CMakeLists.txt" ]] || bootstrap_only+=(sdl2)
+  if ((${#bootstrap_only[@]} > 0)); then
+    bootstrap_args=()
+    for name in "${bootstrap_only[@]}"; do
+      bootstrap_args+=(--only "$name")
+    done
+    python3 "$ROOT/scripts/bootstrap_dependencies.py" "${bootstrap_args[@]}"
+    python3 "$ROOT/scripts/apply_dependency_patches.py"
+  fi
 fi
 
-python3 "$ROOT/scripts/bootstrap_dependencies.py" --only n64-modern-runtime --only rt64 --only sdl2
-python3 "$ROOT/scripts/apply_dependency_patches.py"
 SDL_SOURCE="$ROOT/extern/sdl2"
 [[ -f "$SDL_SOURCE/CMakeLists.txt" ]] || {
   echo "SDL2 source is missing under extern/sdl2." >&2
