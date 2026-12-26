@@ -3457,7 +3457,7 @@ if(BUILD_TESTING)
     find_package(Threads REQUIRED)
     target_link_libraries(DKRMagicCodeRuntimeTests PRIVATE Threads::Threads)
     add_test(NAME DKRMagicCodeRuntime COMMAND DKRMagicCodeRuntimeTests)
-    if(DKR_RUNTIME_BUILD_GENERATED)
+    if(DKR_RUNTIME_BUILD_GENERATED AND DKR_RUNTIME_BUILD_US_V80)
         add_test(
             NAME DKRMagicCodePipeline
             COMMAND
